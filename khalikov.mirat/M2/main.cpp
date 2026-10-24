@@ -8,14 +8,17 @@
 #include <utility>
 #include <algorithm>
 #include "Circle.hpp"
+#include "Process.hpp"
 
 namespace khalikov
 {
   using circles_t = std::map< std::string, khalikov::Circle >;
   using sets_t = std::map< std::string, std::vector< std::string > >;
-  using cmd_t = void (*)(std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&);
+  using pcs_t = std::map< std::string, khalikov::Process >;
+  using cmd_t = void (*)(
+      std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&, khalikov::pcs_t&);
 
-  void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets)
+  void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
   {
     std::string name;
 
@@ -52,7 +55,7 @@ namespace khalikov
         << maxX << ' ' << maxY << ')' << '\n';
   }
 
-  void frame(std::ostream& out, std::istream& in, circles_t& circles, sets_t&)
+  void frame(std::ostream& out, std::istream& in, circles_t& circles, sets_t&, pcs_t&)
   {
     std::string name;
 
@@ -73,7 +76,7 @@ namespace khalikov
         << it->second.y + it->second.r << ')' << '\n';
   }
 
-  void showset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets)
+  void showset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
   {
     std::string name;
     if (!(in >> name))
@@ -94,7 +97,7 @@ namespace khalikov
     }
   }
 
-  void show(std::ostream& out, std::istream& in, circles_t& circles, sets_t&)
+  void show(std::ostream& out, std::istream& in, circles_t& circles, sets_t&, pcs_t&)
   {
     std::string shape;
 
@@ -111,7 +114,7 @@ namespace khalikov
     out << it->second.r << " (" << it->second.x << ' ' << it->second.y << ')' << '\n';
   }
 
-  void set(std::ostream&, std::istream& in, circles_t& circles, sets_t& sets)
+  void set(std::ostream&, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
   {
     std::string name;
     size_t size;
@@ -138,7 +141,7 @@ namespace khalikov
     sets[name] = std::move(shapes);
   }
 
-  void circle(std::ostream&, std::istream& in, circles_t& circles, sets_t&)
+  void circle(std::ostream&, std::istream& in, circles_t& circles, sets_t&, pcs_t&)
   {
     std::string name;
     khalikov::Circle circle;
@@ -171,6 +174,7 @@ int main()
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
+  khalikov::pcs_t processes;
   std::string cmd;
 
   while (std::cin >> cmd)
@@ -185,7 +189,7 @@ int main()
     {
       try
       {
-        cmds.at(cmd)(std::cout, std::cin, circles, sets);
+        cmds.at(cmd)(std::cout, std::cin, circles, sets, processes);
       }
       catch (...)
       {
