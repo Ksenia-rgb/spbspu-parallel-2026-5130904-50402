@@ -14,6 +14,27 @@ namespace khalikov
   using sets_t = std::map< std::string, std::vector< std::string > >;
   using cmd_t = void (*)(std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&);
 
+  void frame(std::ostream& out, std::istream& in, circles_t& circles, sets_t&)
+  {
+    std::string name;
+
+    if (!(in >> name))
+    {
+      throw std::invalid_argument("Invalid circle");
+    }
+
+    auto it = circles.find(name);
+    if (it == circles.end())
+    {
+      throw std::invalid_argument("Unknown circle");
+    }
+
+    out << '(' << it->second.x - it->second.r << ' '
+        << it->second.y - it->second.r << ") ("
+        << it->second.x + it->second.r << ' '
+        << it->second.y + it->second.r << ')' << '\n';
+  }
+
   void showset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets)
   {
     std::string name;
@@ -107,6 +128,7 @@ int main()
   cmds["set"] = khalikov::set;
   cmds["show"] = khalikov::show;
   cmds["showset"] = khalikov::showset;
+  cmds["frame"] = khalikov::frame;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
