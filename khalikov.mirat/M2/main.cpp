@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <cstddef>
 #include <utility>
+#include <algorithm>
 #include "Circle.hpp"
 
 namespace khalikov
@@ -13,6 +14,43 @@ namespace khalikov
   using circles_t = std::map< std::string, khalikov::Circle >;
   using sets_t = std::map< std::string, std::vector< std::string > >;
   using cmd_t = void (*)(std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&);
+
+  void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets)
+  {
+    std::string name;
+
+    if (!(in >> name))
+    {
+      throw std::invalid_argument("Invalid set");
+    }
+
+    auto it = sets.find(name);
+
+    if (it == sets.end())
+    {
+      throw std::invalid_argument("Unknown set");
+    }
+
+    auto cit = circles.find(it->second[0]);
+
+    int minX = cit->second.x - cit->second.r;
+    int minY = cit->second.y - cit->second.r;
+    int maxX = cit->second.x + cit->second.r;
+    int maxY = cit->second.y + cit->second.r;
+
+    for (size_t i = 1; i < it->second.size(); ++i)
+    {
+      cit = circles.find(it->second[i]);
+
+      minX = std::min(minX, cit->second.x - cit->second.r);
+      minY = std::min(minY, cit->second.y - cit->second.r);
+      maxX = std::max(maxX, cit->second.x + cit->second.r);
+      maxY = std::max(maxY, cit->second.y + cit->second.r);
+    }
+
+    out << '(' << minX << ' ' << minY << ") ("
+        << maxX << ' ' << maxY << ')' << '\n';
+  }
 
   void frame(std::ostream& out, std::istream& in, circles_t& circles, sets_t&)
   {
@@ -129,6 +167,7 @@ int main()
   cmds["show"] = khalikov::show;
   cmds["showset"] = khalikov::showset;
   cmds["frame"] = khalikov::frame;
+  cmds["frameset"] = khalikov::frameset;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
