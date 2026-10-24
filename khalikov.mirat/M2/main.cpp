@@ -4,7 +4,8 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
-
+#include <cstddef>
+#include <utility>
 #include "Circle.hpp"
 
 namespace khalikov
@@ -13,19 +14,41 @@ namespace khalikov
   using sets_t = std::map< std::string, std::vector< std::string > >;
   using cmd_t = void (*)(std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&);
 
+  void set(std::ostream&, std::istream& in, circles_t& circles, sets_t& sets)
+  {
+    std::string name;
+    size_t size;
+
+    if (!(in >> name >> size) || size == 0 || sets.count(name))
+    {
+      throw std::invalid_argument("Invalid set");
+    }
+
+    std::vector< std::string > shapes;
+    shapes.reserve(size);
+
+    for (size_t i = 0; i < size; ++i)
+    {
+      std::string shape;
+      if (!(in >> shape) || !circles.count(shape))
+      {
+        throw std::invalid_argument("Invalid shape");
+      }
+
+      shapes.push_back(shape);
+    }
+
+    sets[name] = std::move(shapes);
+  }
+
   void circle(std::ostream&, std::istream& in, circles_t& circles, sets_t&)
   {
     std::string name;
     khalikov::Circle circle;
 
-    if (!(in >> name >> circle.r >> circle.x >> circle.y) || circle.r < 0)
+    if (!(in >> name >> circle.r >> circle.x >> circle.y) || circle.r < 0 || circles.count(name))
     {
       throw std::invalid_argument("Invalid circle");
-    }
-
-    if (circles.count(name))
-    {
-      throw std::invalid_argument("Circle already exists");
     }
 
     circles[name] = circle;
@@ -43,6 +66,7 @@ int main()
 {
   std::map< std::string, khalikov::cmd_t > cmds;
   cmds["circle"] = khalikov::circle;
+  cmds["set"] = khalikov::set;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
