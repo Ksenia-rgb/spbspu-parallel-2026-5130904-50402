@@ -5,13 +5,16 @@
 
 namespace bukreev
 {
-    struct Process
-    {
-        pid_t pid;
-        int rd, wr;
-    };
+  class Process
+  {
+  public:
+    Process(size_t seed);
+    ~Process();
 
-    Process spawnProcess(size_t seed);
+  private:
+    pid_t mPid;
+    int mRd, mWr;
+  };
 }
 
 #endif
