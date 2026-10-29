@@ -8,6 +8,7 @@ namespace bukreev
     struct Process
     {
         pid_t pid;
+        int rd, wr;
     };
 
     Process spawnProcess(size_t seed);
