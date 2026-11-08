@@ -33,6 +33,10 @@ bukreev::Process::Process(size_t seed)
   {
     close(input[1]);
     close(output[0]);
+
+    mRd = input[0];
+    mWr = output[1];
+    mSeed = seed;
     _exit(0);
   }
 
@@ -49,4 +53,38 @@ bukreev::Process::~Process()
   close(mRd);
   close(mWr);
   waitpid(mPid, nullptr, 0);
+}
+
+ssize_t bukreev::Process::writeTo(const char* buf, size_t count)
+{
+  size_t r = 0;
+  while (r < count)
+  {
+    ssize_t err = write(mWr, buf + r, count - r);
+    if (err < 0)
+    {
+      return err;
+    }
+
+    r += err;
+  }
+
+  return r;
+}
+
+ssize_t bukreev::Process::readFrom(char* buf, size_t count)
+{
+  size_t r = 0;
+  while (r < count)
+  {
+    ssize_t err = read(mRd, buf + r, count - r);
+    if (err <= 0)
+    {
+      return err;
+    }
+
+    r += err;
+  }
+
+  return r;
 }
