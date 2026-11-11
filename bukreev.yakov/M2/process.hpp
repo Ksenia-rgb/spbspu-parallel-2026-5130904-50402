@@ -2,6 +2,7 @@
 #define PROCESS_H
 
 #include <unistd.h>
+#include "montecarlo.hpp"
 
 namespace bukreev
 {
@@ -10,8 +11,13 @@ namespace bukreev
   public:
     Process(size_t seed);
     ~Process();
-    ssize_t writeTo(const char* buf, size_t count);
-    ssize_t readFrom(char* buf, size_t count);
+    void sendTask(const TaskHeader* task);
+
+  private:
+    void worker();
+    TaskHeader* readTask();
+    void writeTo(const char* buf, size_t count);
+    void readFrom(char* buf, size_t count);
 
   private:
     pid_t mPid;

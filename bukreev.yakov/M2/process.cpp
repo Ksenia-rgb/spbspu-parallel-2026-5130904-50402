@@ -1,6 +1,8 @@
 #include "process.hpp"
 #include <stdexcept>
 #include <sys/wait.h>
+#include <cstring>
+#include <iostream>
 
 bukreev::Process::Process(size_t seed)
 {
@@ -37,6 +39,9 @@ bukreev::Process::Process(size_t seed)
     mRd = input[0];
     mWr = output[1];
     mSeed = seed;
+    
+    close(mRd);
+    close(mWr);
     _exit(0);
   }
 
@@ -55,7 +60,37 @@ bukreev::Process::~Process()
   waitpid(mPid, nullptr, 0);
 }
 
-ssize_t bukreev::Process::writeTo(const char* buf, size_t count)
+void bukreev::Process::worker()
+{
+}
+
+void bukreev::Process::sendTask(const TaskHeader* task)
+{
+  writeTo(reinterpret_cast< const char* >(task), task->size);
+}
+
+bukreev::TaskHeader* bukreev::Process::readTask()
+{
+  TaskHeader hdr;
+  readFrom(reinterpret_cast< char* >(std::addressof(hdr)), sizeof(hdr));
+
+  char* task = new char[hdr.size];
+  memmove(task, std::addressof(hdr), sizeof(hdr));
+
+  try
+  {
+    readFrom(task + sizeof(hdr), hdr.size - sizeof(hdr));
+  }
+  catch (...)
+  {
+    delete[] task;
+    throw;
+  }
+
+  return reinterpret_cast< TaskHeader* >(task);
+}
+
+void bukreev::Process::writeTo(const char* buf, size_t count)
 {
   size_t r = 0;
   while (r < count)
@@ -63,28 +98,24 @@ ssize_t bukreev::Process::writeTo(const char* buf, size_t count)
     ssize_t err = write(mWr, buf + r, count - r);
     if (err < 0)
     {
-      return err;
+      throw std::runtime_error("write() operation failed");
     }
 
     r += err;
   }
-
-  return r;
 }
 
-ssize_t bukreev::Process::readFrom(char* buf, size_t count)
+void bukreev::Process::readFrom(char* buf, size_t count)
 {
   size_t r = 0;
   while (r < count)
   {
     ssize_t err = read(mRd, buf + r, count - r);
-    if (err <= 0)
+    if (err < 0)
     {
-      return err;
+      throw std::runtime_error("write() operation failed");
     }
 
     r += err;
   }
-
-  return r;
 }
