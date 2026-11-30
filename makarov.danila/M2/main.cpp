@@ -69,6 +69,23 @@ namespace
     }
     return circle.r > 0 && circles.emplace(words[nameIndex], circle).second;
   }
+
+  bool showCircle(const std::vector< std::string >& words, const std::map< std::string, makarov::Circle >& circles)
+  {
+    const std::size_t nameIndex = 1;
+    if (words.size() != nameIndex + 1)
+    {
+      return false;
+    }
+    const auto it = circles.find(words[nameIndex]);
+    if (it == circles.end())
+    {
+      return false;
+    }
+    const makarov::Circle& circle = it->second;
+    std::cout << circle.r << " (" << circle.x << ' ' << circle.y << ")\n";
+    return true;
+  }
 }
 
 int main()
@@ -85,9 +102,11 @@ int main()
       continue;
     }
     const std::string& command = words.front();
-    if (command == "circle")
+    const bool isCircle = command == "circle";
+    if (isCircle || command == "show")
     {
-      if (!addCircle(words, circles))
+      const bool ok = isCircle ? addCircle(words, circles) : showCircle(words, circles);
+      if (!ok)
       {
         std::cout << "<INVALID COMMAND>\n";
       }
