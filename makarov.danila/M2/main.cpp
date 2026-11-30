@@ -1,7 +1,9 @@
-#include <algorithm>
+#include <cerrno>
 #include <cstddef>
+#include <csignal>
+#include <exception>
+#include <iomanip>
 #include <iostream>
-#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -10,6 +12,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unistd.h>
 #include "circle.hpp"
 #include "geometry.hpp"
 #include "workers.hpp"
@@ -223,24 +226,76 @@ namespace
     {
       return false;
     }
-    return workers.spawn(words[nameIndex]);
+    return workers.spawn(words[nameIndex], static_cast< std::mt19937::result_type >(seed));
   }
-}
 
-int main()
-{
-  const std::string commands[]
-      = {"circle", "set", "show", "showset", "frame", "frameset", "spawn", "area-on", "status", "wait"};
-  Circles circles;
-  Sets sets;
-  makarov::Workers workers;
-  std::string line;
-  while (std::getline(std::cin, line))
+  bool isCount(long long value)
+  {
+    return value > 0 && static_cast< unsigned long long >(value) <= std::numeric_limits< std::size_t >::max();
+  }
+
+  bool startArea(const std::vector< std::string >& words, const Sets& sets, makarov::Workers& workers)
+  {
+    const std::size_t processIndex = 1;
+    const std::size_t calcIndex = 2;
+    const std::size_t setIndex = 3;
+    const std::size_t threadsIndex = 4;
+    const std::size_t triesIndex = 5;
+    if (words.size() != triesIndex + 1 || !isName(words[calcIndex]))
+    {
+      return false;
+    }
+    const auto it = sets.find(words[setIndex]);
+    if (it == sets.end())
+    {
+      return false;
+    }
+
+    long long threads = 0;
+    long long tries = 0;
+    try
+    {
+      threads = parseInteger(words[threadsIndex]);
+      tries = parseInteger(words[triesIndex]);
+    }
+    catch (const std::logic_error&)
+    {
+      return false;
+    }
+    if (!isCount(threads) || !isCount(tries))
+    {
+      return false;
+    }
+
+    return workers.submit(words[processIndex], words[calcIndex], it->second, static_cast< std::size_t >(threads),
+        static_cast< std::size_t >(tries));
+  }
+
+  bool waitForArea(const std::vector< std::string >& words, makarov::Workers& workers)
+  {
+    const std::size_t nameIndex = 1;
+    if (words.size() != nameIndex + 1)
+    {
+      return false;
+    }
+    const makarov::Result* const result = workers.wait(words[nameIndex]);
+    if (!result || result->state != makarov::State::done)
+    {
+      return false;
+    }
+
+    const int precision = 3;
+    std::cout << std::fixed << std::setprecision(precision);
+    std::cout << result->process << ' ' << result->time << ' ' << result->area << '\n';
+    return true;
+  }
+
+  void runCommand(const std::string& line, Circles& circles, Sets& sets, makarov::Workers& workers)
   {
     const auto words = splitLine(line);
     if (words.empty())
     {
-      continue;
+      return;
     }
     const std::string& command = words.front();
     bool ok = true;
@@ -272,17 +327,88 @@ int main()
     {
       ok = spawnWorker(words, workers);
     }
-    else if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
+    else if (command == "area-on")
     {
-      std::cout << "<UNKNOWN COMMAND>\n";
+      ok = startArea(words, sets, workers);
+    }
+    else if (command == "wait")
+    {
+      ok = waitForArea(words, workers);
+    }
+    else if (command == "status")
+    {
+      std::cout << command << "\n";
     }
     else
     {
-      std::cout << command << "\n";
+      std::cout << "<UNKNOWN COMMAND>\n";
     }
     if (!ok)
     {
       std::cout << "<INVALID COMMAND>\n";
     }
+  }
+
+  void readCommands(makarov::Workers& workers)
+  {
+    Circles circles;
+    Sets sets;
+    const std::size_t bufferSize = 4096;
+    char buffer[bufferSize]{};
+    std::string input;
+    while (true)
+    {
+      if (!workers.update(true))
+      {
+        continue;
+      }
+      const ssize_t count = read(STDIN_FILENO, buffer, sizeof(buffer));
+      if (count < 0)
+      {
+        if (errno == EINTR)
+        {
+          continue;
+        }
+        throw std::runtime_error("unable to read commands");
+      }
+      if (count == 0)
+      {
+        break;
+      }
+
+      input.append(buffer, static_cast< std::size_t >(count));
+      std::size_t start = 0;
+      std::size_t end = input.find('\n');
+      while (end != std::string::npos)
+      {
+        runCommand(input.substr(start, end - start), circles, sets, workers);
+        std::cout.flush();
+        start = end + 1;
+        end = input.find('\n', start);
+      }
+      input.erase(0, start);
+    }
+    runCommand(input, circles, sets, workers);
+    std::cout.flush();
+    workers.finish();
+  }
+}
+
+int main()
+{
+  try
+  {
+    if (std::signal(SIGPIPE, SIG_IGN) == SIG_ERR)
+    {
+      throw std::runtime_error("unable to handle a closed channel");
+    }
+    makarov::Workers workers;
+    readCommands(workers);
+  }
+  catch (const std::exception& error)
+  {
+    const int internalError = 2;
+    std::cerr << "Error: " << error.what() << '\n';
+    return internalError;
   }
 }
