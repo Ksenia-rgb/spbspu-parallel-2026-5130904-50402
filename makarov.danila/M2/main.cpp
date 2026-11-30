@@ -2,14 +2,17 @@
 #include <cstddef>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 #include "circle.hpp"
 #include "geometry.hpp"
+#include "workers.hpp"
 
 namespace
 {
@@ -41,15 +44,25 @@ namespace
     return (first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z');
   }
 
-  int parseInt(const std::string& word)
+  long long parseInteger(const std::string& word)
   {
     std::size_t parsed = 0;
-    const int value = std::stoi(word, std::addressof(parsed));
+    const long long value = std::stoll(word, std::addressof(parsed));
     if (parsed != word.size())
     {
       throw std::invalid_argument("expected an integer");
     }
     return value;
+  }
+
+  int parseInt(const std::string& word)
+  {
+    const long long value = parseInteger(word);
+    if (value < std::numeric_limits< int >::min() || value > std::numeric_limits< int >::max())
+    {
+      throw std::out_of_range("integer out of range");
+    }
+    return static_cast< int >(value);
   }
 
   bool addCircle(const std::vector< std::string >& words, Circles& circles)
@@ -188,6 +201,30 @@ namespace
     printBox(makarov::getBox(it->second));
     return true;
   }
+
+  bool spawnWorker(const std::vector< std::string >& words, makarov::Workers& workers)
+  {
+    const std::size_t nameIndex = 1;
+    const std::size_t seedIndex = 2;
+    if (words.size() != seedIndex + 1 || !isName(words[nameIndex]))
+    {
+      return false;
+    }
+    long long seed = 0;
+    try
+    {
+      seed = parseInteger(words[seedIndex]);
+    }
+    catch (const std::logic_error&)
+    {
+      return false;
+    }
+    if (seed < 0 || static_cast< unsigned long long >(seed) > std::mt19937::max())
+    {
+      return false;
+    }
+    return workers.spawn(words[nameIndex]);
+  }
 }
 
 int main()
@@ -196,6 +233,7 @@ int main()
       = {"circle", "set", "show", "showset", "frame", "frameset", "spawn", "area-on", "status", "wait"};
   Circles circles;
   Sets sets;
+  makarov::Workers workers;
   std::string line;
   while (std::getline(std::cin, line))
   {
@@ -229,6 +267,10 @@ int main()
     else if (command == "frameset")
     {
       ok = showSetFrame(words, sets);
+    }
+    else if (command == "spawn")
+    {
+      ok = spawnWorker(words, workers);
     }
     else if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
     {
