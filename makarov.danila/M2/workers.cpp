@@ -201,21 +201,25 @@ bool makarov::Workers::submit(const std::string& process, const std::string& nam
   return true;
 }
 
-const makarov::Result* makarov::Workers::wait(const std::string& name)
+const makarov::Result* makarov::Workers::getResult(const std::string& name, bool wait)
 {
   const auto it = results_.find(name);
   if (it == results_.end())
   {
     return nullptr;
   }
-  while (it->second.state == State::pending)
+  if (!wait && it->second.state == State::pending)
+  {
+    update(false, 0);
+  }
+  while (wait && it->second.state == State::pending)
   {
     update(false);
   }
   return std::addressof(it->second);
 }
 
-bool makarov::Workers::update(bool watch_input)
+bool makarov::Workers::update(bool watch_input, int timeout)
 {
   std::vector< pollfd > fds;
   std::vector< Process* > workers;
@@ -241,7 +245,7 @@ bool makarov::Workers::update(bool watch_input)
   int count = 0;
   do
   {
-    count = poll(fds.data(), fds.size(), -1);
+    count = poll(fds.data(), fds.size(), timeout);
   }
   while (count < 0 && errno == EINTR);
   if (count < 0)

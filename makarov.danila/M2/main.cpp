@@ -271,17 +271,22 @@ namespace
         static_cast< std::size_t >(tries));
   }
 
-  bool waitForArea(const std::vector< std::string >& words, makarov::Workers& workers)
+  bool showArea(const std::vector< std::string >& words, makarov::Workers& workers, bool wait)
   {
     const std::size_t nameIndex = 1;
     if (words.size() != nameIndex + 1)
     {
       return false;
     }
-    const makarov::Result* const result = workers.wait(words[nameIndex]);
-    if (!result || result->state != makarov::State::done)
+    const makarov::Result* const result = workers.getResult(words[nameIndex], wait);
+    if (!result || result->state == makarov::State::failed)
     {
       return false;
+    }
+    if (result->state == makarov::State::pending)
+    {
+      std::cout << result->process << " <IN PROGRESS>\n";
+      return true;
     }
 
     const int precision = 3;
@@ -333,11 +338,11 @@ namespace
     }
     else if (command == "wait")
     {
-      ok = waitForArea(words, workers);
+      ok = showArea(words, workers, true);
     }
     else if (command == "status")
     {
-      std::cout << command << "\n";
+      ok = showArea(words, workers, false);
     }
     else
     {

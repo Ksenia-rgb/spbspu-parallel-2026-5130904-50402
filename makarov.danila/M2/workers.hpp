@@ -37,8 +37,8 @@ namespace makarov
     bool spawn(const std::string& name, std::mt19937::result_type seed);
     bool submit(const std::string& process, const std::string& name, const std::vector< Circle >& circles,
         std::size_t threads, std::size_t tries);
-    const Result* wait(const std::string& name);
-    bool update(bool watch_input);
+    const Result* getResult(const std::string& name, bool wait);
+    bool update(bool watch_input, int timeout = -1);
     void finish();
 
   private:
