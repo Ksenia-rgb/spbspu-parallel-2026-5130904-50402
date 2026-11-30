@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 #include "circle.hpp"
+#include "geometry.hpp"
 
 namespace
 {
@@ -150,6 +151,43 @@ namespace
     }
     return true;
   }
+
+  void printBox(const makarov::Box& box)
+  {
+    std::cout << '(' << box.left << ' ' << box.bottom << ") (" << box.right << ' ' << box.top << ")\n";
+  }
+
+  bool showFrame(const std::vector< std::string >& words, const Circles& circles)
+  {
+    const std::size_t nameIndex = 1;
+    if (words.size() != nameIndex + 1)
+    {
+      return false;
+    }
+    const auto it = circles.find(words[nameIndex]);
+    if (it == circles.end())
+    {
+      return false;
+    }
+    printBox(makarov::getBox(it->second));
+    return true;
+  }
+
+  bool showSetFrame(const std::vector< std::string >& words, const Sets& sets)
+  {
+    const std::size_t nameIndex = 1;
+    if (words.size() != nameIndex + 1)
+    {
+      return false;
+    }
+    const auto it = sets.find(words[nameIndex]);
+    if (it == sets.end())
+    {
+      return false;
+    }
+    printBox(makarov::getBox(it->second));
+    return true;
+  }
 }
 
 int main()
@@ -183,6 +221,14 @@ int main()
     else if (command == "showset")
     {
       ok = showSet(words, sets);
+    }
+    else if (command == "frame")
+    {
+      ok = showFrame(words, circles);
+    }
+    else if (command == "frameset")
+    {
+      ok = showSetFrame(words, sets);
     }
     else if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
     {
