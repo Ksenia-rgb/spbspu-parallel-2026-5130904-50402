@@ -6,11 +6,15 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 #include "circle.hpp"
 
 namespace
 {
+  using Circles = std::map< std::string, makarov::Circle >;
+  using Sets = std::map< std::string, std::vector< makarov::Circle > >;
+
   std::vector< std::string > splitLine(const std::string& line)
   {
     const std::string spaces = " \t\r\v\f";
@@ -47,7 +51,7 @@ namespace
     return value;
   }
 
-  bool addCircle(const std::vector< std::string >& words, std::map< std::string, makarov::Circle >& circles)
+  bool addCircle(const std::vector< std::string >& words, Circles& circles)
   {
     const std::size_t nameIndex = 1;
     const std::size_t radiusIndex = 2;
@@ -70,7 +74,7 @@ namespace
     return circle.r > 0 && circles.emplace(words[nameIndex], circle).second;
   }
 
-  bool showCircle(const std::vector< std::string >& words, const std::map< std::string, makarov::Circle >& circles)
+  bool showCircle(const std::vector< std::string >& words, const Circles& circles)
   {
     const std::size_t nameIndex = 1;
     if (words.size() != nameIndex + 1)
@@ -86,13 +90,51 @@ namespace
     std::cout << circle.r << " (" << circle.x << ' ' << circle.y << ")\n";
     return true;
   }
+
+  bool addSet(const std::vector< std::string >& words, const Circles& circles, Sets& sets)
+  {
+    const std::size_t nameIndex = 1;
+    const std::size_t sizeIndex = 2;
+    const std::size_t firstCircle = sizeIndex + 1;
+    if (words.size() <= firstCircle || !isName(words[nameIndex]))
+    {
+      return false;
+    }
+
+    int size = 0;
+    try
+    {
+      size = parseInt(words[sizeIndex]);
+    }
+    catch (const std::logic_error&)
+    {
+      return false;
+    }
+    if (size <= 0 || static_cast< std::size_t >(size) != words.size() - firstCircle)
+    {
+      return false;
+    }
+
+    std::vector< makarov::Circle > group;
+    for (std::size_t i = firstCircle; i < words.size(); ++i)
+    {
+      const auto it = circles.find(words[i]);
+      if (it == circles.end())
+      {
+        return false;
+      }
+      group.push_back(it->second);
+    }
+    return sets.emplace(words[nameIndex], std::move(group)).second;
+  }
 }
 
 int main()
 {
   const std::string commands[]
       = {"circle", "set", "show", "showset", "frame", "frameset", "spawn", "area-on", "status", "wait"};
-  std::map< std::string, makarov::Circle > circles;
+  Circles circles;
+  Sets sets;
   std::string line;
   while (std::getline(std::cin, line))
   {
@@ -102,21 +144,30 @@ int main()
       continue;
     }
     const std::string& command = words.front();
-    const bool isCircle = command == "circle";
-    if (isCircle || command == "show")
+    bool ok = true;
+    if (command == "circle")
     {
-      const bool ok = isCircle ? addCircle(words, circles) : showCircle(words, circles);
-      if (!ok)
-      {
-        std::cout << "<INVALID COMMAND>\n";
-      }
-      continue;
+      ok = addCircle(words, circles);
     }
-    if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
+    else if (command == "show")
+    {
+      ok = showCircle(words, circles);
+    }
+    else if (command == "set")
+    {
+      ok = addSet(words, circles, sets);
+    }
+    else if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
     {
       std::cout << "<UNKNOWN COMMAND>\n";
-      continue;
     }
-    std::cout << command << "\n";
+    else
+    {
+      std::cout << command << "\n";
+    }
+    if (!ok)
+    {
+      std::cout << "<INVALID COMMAND>\n";
+    }
   }
 }
