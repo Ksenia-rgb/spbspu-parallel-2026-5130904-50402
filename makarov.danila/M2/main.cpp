@@ -74,6 +74,11 @@ namespace
     return circle.r > 0 && circles.emplace(words[nameIndex], circle).second;
   }
 
+  void printCircle(const makarov::Circle& circle)
+  {
+    std::cout << circle.r << " (" << circle.x << ' ' << circle.y << ")\n";
+  }
+
   bool showCircle(const std::vector< std::string >& words, const Circles& circles)
   {
     const std::size_t nameIndex = 1;
@@ -86,8 +91,7 @@ namespace
     {
       return false;
     }
-    const makarov::Circle& circle = it->second;
-    std::cout << circle.r << " (" << circle.x << ' ' << circle.y << ")\n";
+    printCircle(it->second);
     return true;
   }
 
@@ -127,6 +131,25 @@ namespace
     }
     return sets.emplace(words[nameIndex], std::move(group)).second;
   }
+
+  bool showSet(const std::vector< std::string >& words, const Sets& sets)
+  {
+    const std::size_t nameIndex = 1;
+    if (words.size() != nameIndex + 1)
+    {
+      return false;
+    }
+    const auto it = sets.find(words[nameIndex]);
+    if (it == sets.end())
+    {
+      return false;
+    }
+    for (const makarov::Circle& circle : it->second)
+    {
+      printCircle(circle);
+    }
+    return true;
+  }
 }
 
 int main()
@@ -156,6 +179,10 @@ int main()
     else if (command == "set")
     {
       ok = addSet(words, circles, sets);
+    }
+    else if (command == "showset")
+    {
+      ok = showSet(words, sets);
     }
     else if (std::find(std::begin(commands), std::end(commands), command) == std::end(commands))
     {
