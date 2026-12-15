@@ -23,13 +23,6 @@ namespace bukreev
   using Figure = Circle;
 
   Frame getSetFrame(Figure* set, size_t size) noexcept;
-
-  struct TaskHeader
-  {
-    size_t size;
-    size_t threads;
-    size_t tries;
-  };
 }
 
 #endif

@@ -39,7 +39,9 @@ bukreev::Process::Process(size_t seed)
     mRd = input[0];
     mWr = output[1];
     mSeed = seed;
-    
+
+    worker();
+
     close(mRd);
     close(mWr);
     _exit(0);
@@ -60,8 +62,35 @@ bukreev::Process::~Process()
   waitpid(mPid, nullptr, 0);
 }
 
-void bukreev::Process::worker()
+void bukreev::Process::worker() noexcept
 {
+  while (true)
+  {
+    TaskHeader* task;
+
+    try
+    {
+      task = readTask();
+      processTask(task);
+    }
+    catch (...)
+    {
+      writeTo("<IC>", 4);
+      delete[] task;
+      continue;
+    }
+
+    delete[] task;
+  }
+}
+
+void bukreev::Process::processTask(const TaskHeader* task)
+{
+  switch (task->type)
+  {
+  default:
+    throw std::invalid_argument("unknown task type");
+  }
 }
 
 void bukreev::Process::sendTask(const TaskHeader* task)
@@ -69,7 +98,7 @@ void bukreev::Process::sendTask(const TaskHeader* task)
   writeTo(reinterpret_cast< const char* >(task), task->size);
 }
 
-bukreev::TaskHeader* bukreev::Process::readTask()
+bukreev::Process::TaskHeader* bukreev::Process::readTask()
 {
   TaskHeader hdr;
   readFrom(reinterpret_cast< char* >(std::addressof(hdr)), sizeof(hdr));

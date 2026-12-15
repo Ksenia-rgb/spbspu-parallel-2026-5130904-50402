@@ -9,12 +9,26 @@ namespace bukreev
   class Process
   {
   public:
+    enum TaskType
+    {
+      TaskTypeMonteCarlo,
+      TaskTypeStatus
+    };
+
+    struct TaskHeader
+    {
+      size_t size;
+      TaskType type;
+    };
+
+  public:
     Process(size_t seed);
     ~Process();
     void sendTask(const TaskHeader* task);
 
   private:
-    void worker();
+    void worker() noexcept;
+    void processTask(const TaskHeader* task);
     TaskHeader* readTask();
     void writeTo(const char* buf, size_t count);
     void readFrom(char* buf, size_t count);
