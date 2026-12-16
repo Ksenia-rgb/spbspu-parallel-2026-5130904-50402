@@ -9,6 +9,12 @@
 
 namespace khalikov
 {
+  struct Result
+  {
+    double milliseconds;
+    double area;
+  };
+
   struct Process
   {
     pid_t pid;
@@ -16,6 +22,7 @@ namespace khalikov
     int fromChild;
     size_t seed;
     std::vector< std::string > calculations;
+    std::vector< Result > results;
   };
 };
 

@@ -10,6 +10,8 @@
 #include <unistd.h>
 #include <chrono>
 #include <csignal>
+#include <iomanip>
+#include <poll.h>
 
 #include "Circle.hpp"
 #include "Process.hpp"
@@ -83,9 +85,9 @@ namespace khalikov
       auto start = clock::now();
       double area = paralleling(circles, params.threads, params.tries, seed).first;
       std::chrono::duration< double, std::milli > elapsed = clock::now() - start;
-      double result[] = {elapsed.count(), area};
+      Result result{elapsed.count(), area};
 
-      if (send(err, writeFd, reinterpret_cast< const char* >(result), sizeof(result)) != sizeof(result))
+      if (send(err, writeFd, reinterpret_cast< const char* >(&result), sizeof(result)) != sizeof(result))
       {
         break;
       }
@@ -141,7 +143,7 @@ namespace khalikov
       }
     }
 
-    process = {pid, parent_to_child.releaseWrite(), child_to_parent.releaseRead(), seed, {}};
+    process = {pid, parent_to_child.releaseWrite(), child_to_parent.releaseRead(), seed, {}, {}};
   }
 
   void areaOn(std::ostream&, std::istream& in, circles_t& circles, sets_t& sets, pcs_t& processes)
@@ -184,6 +186,52 @@ namespace khalikov
       process.calculations.pop_back();
       throw std::runtime_error("Pipe write failed");
     }
+  }
+
+  void status(std::ostream& out, std::istream& in, circles_t&, sets_t&, pcs_t& processes)
+  {
+    std::string name;
+    in >> name;
+    for (auto& item : processes)
+    {
+      Process& process = item.second;
+      const auto& names = process.calculations;
+      auto it = std::find(names.begin(), names.end(), name);
+      if (it == names.end())
+      {
+        continue;
+      }
+
+      size_t index = it - names.begin();
+      while (process.results.size() <= index)
+      {
+        pollfd fd{process.fromChild, POLLIN, 0};
+        int ready = poll(&fd, 1, 0);
+        if (ready == 0)
+        {
+          out << item.first << " <IN PROGRESS>\n";
+          return;
+        }
+        if (ready < 0 || !(fd.revents & POLLIN))
+        {
+          throw std::runtime_error("Pipe error");
+        }
+
+        int err = 0;
+        Result result;
+        if (recv(err, fd.fd, reinterpret_cast< char* >(&result), sizeof(result)) != sizeof(result))
+        {
+          throw std::runtime_error("Pipe read failed");
+        }
+        process.results.push_back(result);
+      }
+
+      const Result& result = process.results[index];
+      out << item.first << ' ' << std::fixed << std::setprecision(3)
+          << result.milliseconds << ' ' << result.area << '\n';
+      return;
+    }
+    throw std::invalid_argument("Unknown calculation");
   }
 
   void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
@@ -341,6 +389,7 @@ int main()
   cmds["frameset"] = khalikov::frameset;
   cmds["spawn"] = khalikov::spawn;
   cmds["area-on"] = khalikov::areaOn;
+  cmds["status"] = khalikov::status;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
