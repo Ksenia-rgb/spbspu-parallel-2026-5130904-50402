@@ -12,6 +12,7 @@
 #include <csignal>
 #include <iomanip>
 #include <poll.h>
+#include <sys/wait.h>
 
 #include "Circle.hpp"
 #include "Process.hpp"
@@ -380,6 +381,20 @@ namespace khalikov
     circles[name] = circle;
   }
 
+  void closeProcesses(const pcs_t& processes)
+  {
+    for (const auto& item : processes)
+    {
+      close(item.second.toChild);
+      close(item.second.fromChild);
+    }
+
+    for (const auto& item : processes)
+    {
+      waitpid(item.second.pid, nullptr, 0);
+    }
+  }
+
   bool hasCommand(const std::map< std::string, cmd_t >& cmds, const std::string& cmd)
   {
     return cmds.find(cmd) != cmds.end();
@@ -430,6 +445,7 @@ int main()
       }
     }
   }
+  khalikov::closeProcesses(processes);
   if (!std::cin.eof())
   {
     std::cerr << "Invalid input\n";
