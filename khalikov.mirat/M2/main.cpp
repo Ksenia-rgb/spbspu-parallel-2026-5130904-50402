@@ -7,8 +7,11 @@
 #include <cstddef>
 #include <utility>
 #include <algorithm>
+#include <unistd.h>
+
 #include "Circle.hpp"
 #include "Process.hpp"
+#include "Pipe.hpp"
 
 namespace khalikov
 {
@@ -17,6 +20,104 @@ namespace khalikov
   using pcs_t = std::map< std::string, khalikov::Process >;
   using cmd_t = void (*)(
       std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&, khalikov::pcs_t&);
+
+  size_t send(int &err, int wr, const char* b, size_t k)
+  {
+    size_t r = 0;
+
+    while (r < k)
+    {
+      err = write(wr, b + r, k - r);
+      if (err <= 0)
+      {
+        break;
+      }
+      r += err;
+    }
+
+    return r;
+  }
+
+  size_t recv(int &err, int rd, char* b, size_t k)
+  {
+    size_t r = 0;
+
+    while (r < k)
+    {
+      err = read(rd, b + r, k - r);
+      if (err <= 0)
+      {
+        break;
+      }
+      r += err;
+    }
+
+    return r;
+  }
+
+  void childProcess(int readFd, int writeFd)
+  {
+    int err = 0;
+    int cmd = 0;
+
+    while (recv(err, readFd, reinterpret_cast< char* >(&cmd), sizeof(cmd)) == sizeof(cmd))
+    {
+      if (cmd == -1)
+      {
+        break;
+      }
+
+      if (send(err, writeFd, reinterpret_cast< const char* >(&cmd), sizeof(cmd)) != sizeof(cmd))
+      {
+        break;
+      }
+    }
+
+    close(readFd);
+    close(writeFd);
+    _exit(0);
+  }
+
+  void spawn(std::ostream&, std::istream& in, circles_t&, sets_t&, pcs_t& processes)
+  {
+    std::string name;
+    size_t seed = 0;
+
+    if (!(in >> name >> seed) || processes.count(name))
+    {
+      throw std::runtime_error("Invalid arguments");
+    }
+
+    Pipe parent_to_child;
+    Pipe child_to_parent;
+
+    Process& process = processes[name];
+    const pid_t pid = fork();
+
+    if (pid == -1)
+    {
+      processes.erase(name);
+      throw std::runtime_error("Fork error");
+    }
+
+    if (pid == 0)
+    {
+      for (const auto& item : processes)
+      {
+        if (item.first != name)
+        {
+          close(item.second.toChild);
+          close(item.second.fromChild);
+        }
+      }
+      parent_to_child.closeWrite();
+      child_to_parent.closeRead();
+
+      childProcess(parent_to_child.releaseRead(), child_to_parent.releaseWrite());
+    }
+
+    process = {pid, parent_to_child.releaseWrite(), child_to_parent.releaseRead(), seed};
+  }
 
   void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
   {
@@ -158,6 +259,7 @@ namespace khalikov
   {
     return cmds.find(cmd) != cmds.end();
   }
+
 }
 
 
@@ -171,6 +273,7 @@ int main()
   cmds["showset"] = khalikov::showset;
   cmds["frame"] = khalikov::frame;
   cmds["frameset"] = khalikov::frameset;
+  cmds["spawn"] = khalikov::spawn;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
@@ -194,6 +297,7 @@ int main()
       catch (...)
       {
         std::cout << "<INVALID COMMAND>\n";
+        std::cin.clear();
         auto toignore = std::numeric_limits< std::streamsize >::max();
         std::cin.ignore(toignore, '\n');
       }
