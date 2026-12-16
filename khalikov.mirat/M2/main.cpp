@@ -8,10 +8,13 @@
 #include <utility>
 #include <algorithm>
 #include <unistd.h>
+#include <chrono>
+#include <csignal>
 
 #include "Circle.hpp"
 #include "Process.hpp"
 #include "Pipe.hpp"
+#include "MonteCarlo.hpp"
 
 namespace khalikov
 {
@@ -20,6 +23,13 @@ namespace khalikov
   using pcs_t = std::map< std::string, khalikov::Process >;
   using cmd_t = void (*)(
       std::ostream&, std::istream&, khalikov::circles_t&, khalikov::sets_t&, khalikov::pcs_t&);
+
+  struct Parameters
+  {
+    size_t threads;
+    size_t tries;
+    size_t count;
+  };
 
   size_t send(int &err, int wr, const char* b, size_t k)
   {
@@ -55,19 +65,27 @@ namespace khalikov
     return r;
   }
 
-  void childProcess(int readFd, int writeFd)
+  void childProcess(int readFd, int writeFd, size_t seed)
   {
     int err = 0;
-    int cmd = 0;
+    Parameters params;
 
-    while (recv(err, readFd, reinterpret_cast< char* >(&cmd), sizeof(cmd)) == sizeof(cmd))
+    while (recv(err, readFd, reinterpret_cast< char* >(&params), sizeof(params)) == sizeof(params))
     {
-      if (cmd == -1)
+      std::vector< Circle > circles(params.count);
+      size_t bytes = params.count * sizeof(Circle);
+      if (recv(err, readFd, reinterpret_cast< char* >(circles.data()), bytes) != bytes)
       {
         break;
       }
 
-      if (send(err, writeFd, reinterpret_cast< const char* >(&cmd), sizeof(cmd)) != sizeof(cmd))
+      using clock = std::chrono::steady_clock;
+      auto start = clock::now();
+      double area = paralleling(circles, params.threads, params.tries, seed).first;
+      std::chrono::duration< double, std::milli > elapsed = clock::now() - start;
+      double result[] = {elapsed.count(), area};
+
+      if (send(err, writeFd, reinterpret_cast< const char* >(result), sizeof(result)) != sizeof(result))
       {
         break;
       }
@@ -113,10 +131,59 @@ namespace khalikov
       parent_to_child.closeWrite();
       child_to_parent.closeRead();
 
-      childProcess(parent_to_child.releaseRead(), child_to_parent.releaseWrite());
+      try
+      {
+        childProcess(parent_to_child.releaseRead(), child_to_parent.releaseWrite(), seed);
+      }
+      catch (...)
+      {
+        _exit(1);
+      }
     }
 
-    process = {pid, parent_to_child.releaseWrite(), child_to_parent.releaseRead(), seed};
+    process = {pid, parent_to_child.releaseWrite(), child_to_parent.releaseRead(), seed, {}};
+  }
+
+  void areaOn(std::ostream&, std::istream& in, circles_t& circles, sets_t& sets, pcs_t& processes)
+  {
+    std::string worker, name, setName;
+    size_t threads, tries;
+    if (!(in >> worker >> name >> setName) ||
+        (in >> std::ws).peek() == '-' || !(in >> threads) || !threads ||
+        (in >> std::ws).peek() == '-' || !(in >> tries) || !tries)
+    {
+      throw std::invalid_argument("Invalid arguments");
+    }
+
+    Process& process = processes.at(worker);
+    const auto& shapes = sets.at(setName);
+    for (const auto& item : processes)
+    {
+      const auto& names = item.second.calculations;
+      if (std::find(names.begin(), names.end(), name) != names.end())
+      {
+        throw std::invalid_argument("Duplicate calculation");
+      }
+    }
+
+    std::vector< Circle > data;
+    data.reserve(shapes.size());
+    for (const auto& shape : shapes)
+    {
+      data.push_back(circles.at(shape));
+    }
+
+    Parameters params{threads, tries, data.size()};
+    size_t bytes = data.size() * sizeof(Circle);
+    int err = 0;
+    int fd = process.toChild;
+    process.calculations.push_back(name);
+    if (send(err, fd, reinterpret_cast< const char* >(&params), sizeof(params)) != sizeof(params) ||
+        send(err, fd, reinterpret_cast< const char* >(data.data()), bytes) != bytes)
+    {
+      process.calculations.pop_back();
+      throw std::runtime_error("Pipe write failed");
+    }
   }
 
   void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
@@ -262,10 +329,9 @@ namespace khalikov
 
 }
 
-
-
 int main()
 {
+  std::signal(SIGPIPE, SIG_IGN);
   std::map< std::string, khalikov::cmd_t > cmds;
   cmds["circle"] = khalikov::circle;
   cmds["set"] = khalikov::set;
@@ -274,6 +340,7 @@ int main()
   cmds["frame"] = khalikov::frame;
   cmds["frameset"] = khalikov::frameset;
   cmds["spawn"] = khalikov::spawn;
+  cmds["area-on"] = khalikov::areaOn;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;

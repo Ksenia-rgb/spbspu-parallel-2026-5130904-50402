@@ -4,6 +4,8 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <cstddef>
+#include <string>
+#include <vector>
 
 namespace khalikov
 {
@@ -13,6 +15,7 @@ namespace khalikov
     int toChild;
     int fromChild;
     size_t seed;
+    std::vector< std::string > calculations;
   };
 };
 
