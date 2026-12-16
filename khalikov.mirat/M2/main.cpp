@@ -188,7 +188,7 @@ namespace khalikov
     }
   }
 
-  void status(std::ostream& out, std::istream& in, circles_t&, sets_t&, pcs_t& processes)
+  void getResult(std::ostream& out, std::istream& in, pcs_t& processes, int timeout)
   {
     std::string name;
     in >> name;
@@ -206,7 +206,7 @@ namespace khalikov
       while (process.results.size() <= index)
       {
         pollfd fd{process.fromChild, POLLIN, 0};
-        int ready = poll(&fd, 1, 0);
+        int ready = poll(&fd, 1, timeout);
         if (ready == 0)
         {
           out << item.first << " <IN PROGRESS>\n";
@@ -232,6 +232,16 @@ namespace khalikov
       return;
     }
     throw std::invalid_argument("Unknown calculation");
+  }
+
+  void status(std::ostream& out, std::istream& in, circles_t&, sets_t&, pcs_t& processes)
+  {
+    getResult(out, in, processes, 0);
+  }
+
+  void wait(std::ostream& out, std::istream& in, circles_t&, sets_t&, pcs_t& processes)
+  {
+    getResult(out, in, processes, -1);
   }
 
   void frameset(std::ostream& out, std::istream& in, circles_t& circles, sets_t& sets, pcs_t&)
@@ -390,6 +400,7 @@ int main()
   cmds["spawn"] = khalikov::spawn;
   cmds["area-on"] = khalikov::areaOn;
   cmds["status"] = khalikov::status;
+  cmds["wait"] = khalikov::wait;
 
   khalikov::circles_t circles;
   khalikov::sets_t sets;
